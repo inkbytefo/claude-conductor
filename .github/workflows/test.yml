@@ -1,0 +1,22 @@
+name: test
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Hook tests
+        run: node tests/guard.test.js
+      - name: Wrapper tests (dry run, starts no agent)
+        shell: pwsh
+        run: ./tests/wrapper.test.ps1

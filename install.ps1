@@ -11,19 +11,22 @@ $ErrorActionPreference = 'Stop'
 $src = $PSScriptRoot
 
 $map = @(
-  @{ From = 'skills\conductor';       To = 'skills\conductor' },
-  @{ From = 'skills\external-agents'; To = 'skills\external-agents' },
-  @{ From = 'agents\team-lead.md';    To = 'agents\team-lead.md' },
-  @{ From = 'agents\team-member.md';  To = 'agents\team-member.md' },
-  @{ From = 'hooks\conductor-guard.js'; To = 'hooks\conductor-guard.js' }
+  @{ From = 'skills/conductor';         To = 'skills/conductor' },
+  @{ From = 'skills/external-agents';   To = 'skills/external-agents' },
+  @{ From = 'agents/team-lead.md';      To = 'agents/team-lead.md' },
+  @{ From = 'agents/team-member.md';    To = 'agents/team-member.md' },
+  @{ From = 'hooks/conductor-guard.js'; To = 'hooks/conductor-guard.js' }
 )
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-  Write-Warning 'node not found on PATH — the conductor-guard hook needs Node.js. Install it, or the hook will fail open.'
+  Write-Warning 'node not found on PATH: the conductor-guard hook needs Node.js. Without it the hook cannot run.'
+}
+if (-not (Get-Command pwsh -ErrorAction SilentlyContinue)) {
+  Write-Warning 'pwsh (PowerShell 7) not found on PATH: run-agent.ps1 and usage.ps1 need it.'
 }
 
 $stamp  = Get-Date -Format 'yyyyMMdd-HHmmss'
-$backup = Join-Path $ClaudeDir "backups\claude-conductor-$stamp"
+$backup = Join-Path $ClaudeDir "backups/claude-conductor-$stamp"
 foreach ($m in $map) {
   $from = Join-Path $src $m.From
   $to   = Join-Path $ClaudeDir $m.To
