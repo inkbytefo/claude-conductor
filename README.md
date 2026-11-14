@@ -69,6 +69,23 @@ claude --dangerously-skip-permissions
 
 Check what your machine can staff from: `& "$HOME\.claude\skills\external-agents\scripts\usage.ps1"`.
 
+## Customize it for your setup
+
+The skill routing in `skills/conductor/SKILL.md` (section 3b) is the author's own setup, not a requirement:
+
+- **Skills table** - it names skills from the author's library (Godot, Unreal, game design, review). Replace the rows
+  with the skills *you* have installed in `~/.agents/skills` / `~/.claude/skills` and the kind of work you do.
+  Skills that are not installed are skipped silently, so nothing breaks if you leave it as is - but you also get no
+  benefit from it.
+- **Code graph** - section 3b assumes [graphify](https://github.com/Graphify-Labs/graphify) for large repos. If you do
+  not use it, delete the graphify parts (setup step 5, the `ORIENT` brief line, section 3b's first half and the
+  graphify check in section 5) or swap in your own code-search tool.
+- **Agent pool** - `run-agent.ps1` supports codex, agy, opencode and qodercli; missing CLIs are skipped. Override
+  executables with `CONDUCTOR_<AGENT>_EXE`.
+
+Re-running `install.ps1` overwrites `~/.claude/skills/conductor` (with a backup), so keep your customized copy in
+your own fork.
+
 ## Safety
 
 Bypass mode means agents run any command without asking. The conductor is instructed to checkpoint git before teams

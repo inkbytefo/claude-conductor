@@ -24,7 +24,8 @@ external worker. Also installed with this skill: `agents/team-lead.md`, `agents/
      names**. Take model ids from this output, never from memory.
 3. Tell the user in 2–3 lines what is available and which pools are low or unavailable. Ask what we are working on,
    if unknown.
-4. In each repo you work in, add `.conductor/` to `.git/info/exclude` (reports live there, never committed).
+4. In each repo you work in, add `.conductor/` and `graphify-out/` to `.git/info/exclude` (reports and graphs live there, never committed).
+5. Orient: if the repo has `graphify-out/GRAPH_REPORT.md`, read it now instead of opening source files (see 3b).
 
 ## 1. Hierarchy — three levels, no more
 
@@ -95,6 +96,8 @@ branch, `git worktree remove`, `git branch -d`. Ask the user before merging into
 ROLE: team-lead | team-member      MODEL: <id>
 GOAL: <one sentence outcome>
 CONTEXT: <what exists, key files with paths, decisions already made>
+ORIENT: <only if graphify-out/ exists: "run `graphify query` / `affected` before broad Read/Grep; report at graphify-out/GRAPH_REPORT.md">
+SKILLS: <at most 3 skill names from 3b, or none>
 SCOPE: only touch <files/dirs>. Do not commit or push.
 DONE WHEN: <tests/checks that must pass, observable result>
 REPORT FILE: <repo>/.conductor/reports/<task>.md      (Claude subagents write it themselves; for external CLIs pass -ReportFile)
@@ -105,6 +108,33 @@ REPLY: full report in the report file — changed files, verification commands +
 ### Keep your own context small
 You receive only the ≤10-line summaries (the wrapper prints just the tail when `-ReportFile` is set). Open a report
 file only when a summary shows a problem, a risky change, or a decision you must make. Never paste whole reports.
+
+## 3b. Code graph and skills
+
+**Code graph (graphify) - keeps your context small; use it only where it pays.**
+- A repo gets a graph when it has roughly 200+ source files or the user asks architecture questions. Small repos: skip.
+- No graph yet: L0 builds it once with the `/graphify` skill, **code only** (tree-sitter, local, no LLM). Docs, PDFs and images go to the Claude API - ask the user first.
+- Graph exists: L0 runs `graphify update <repo>` (code re-extract, no LLM) before briefing and again after merging a worktree branch. Use `--force` only after deliberate deletions.
+- **Only L0 builds or updates**: the `/graphify` skill spawns agents, which leads and members cannot. Leads and members run read commands only: `graphify query "<question>" --budget 1500`, `graphify explain "<node>"`, `graphify path "<A>" "<B>"`, `graphify affected "<symbol>"`.
+- You: plan from `GRAPH_REPORT.md` (god nodes, communities); run `affected` for blast radius before choosing SCOPE and again in section 5. Put node names and file paths into the brief CONTEXT, never the graph itself.
+- A graph answer is a lead, not proof: a member reads the real file before editing it. After refactors the graph is stale until `update`.
+
+**Skills - members do not inherit your judgment, so name the skill in the brief (SKILLS line).**
+
+| Work | Skills |
+|---|---|
+| Fuzzy idea, new feature, new game system | L0 first, with the user: `brainstorm` or `grill-me`; then write briefs |
+| Godot code | `router`, then `godot-gdscript`, `godot-nodes-scenes`, `godot-signals-groups`, `godot-physics`, `godot-multiplayer` as needed |
+| Unreal C++ / Blueprints | `unreal-cpp-gameplay`, `unreal-blueprints`, `unreal-enhanced-input` |
+| Engine-neutral gameplay | `game-feel`, `game-ai`, `camera-systems`, `physics-tuning`, `input-systems`, `level-design`, `save-systems` |
+| Tuning and milestones | `balance-check`, `playtest-report`, `perf-profile`, `scope-check`, `gate-check` |
+| Review | `doubt-driven-development`, `code-simplification` (member in `-Mode ro`, different provider than the author) |
+| Context getting full / end of session | `handoff` |
+
+- At most **3 skills per brief**; each one costs the member context.
+- Check `ls ~/.agents/skills` before naming a skill; if it is not installed, leave it out silently.
+- codex and agy read `~/.agents/skills` themselves: write "use skill X" in the PromptFile.
+- Skills that orchestrate agents (`team-*`, subagent-driven-development, deep-research) are **L0 only**. A member cannot spawn, so never put them in a member brief.
 
 ## 4. When a worker fails
 `run-agent.ps1` prints `outcome=` and sets the exit code.
@@ -120,6 +150,7 @@ file only when a summary shows a problem, a risky change, or a decision you must
 ## 5. Verify before you tell the user
 - Read the summary, then check the evidence yourself: `git diff --stat`, the diff of risky files, run the named
   test or check. A claim without evidence is not done.
+- Where a graph exists, run `graphify update <repo>` after the merge, then `graphify affected "<changed symbol>"` and check that the files it lists are covered by the tests you ran.
 - Important changes get a cross-provider review by a member in `-Mode ro` (for example
   `codex exec -C <repo> review --uncommitted`, started by you).
 
