@@ -407,6 +407,10 @@ switch ($Agent) {
     $result = $evts | Where-Object { $_.type -eq 'run_result' } | Select-Object -Last 1
     $final = $result.text
     $status = if (-not $result) { 'UNPARSED' } elseif ($result.finishReason -eq 'completed') { 'SUCCESS' } else { "ERROR: finishReason=$($result.finishReason)" }
+    $cost = $result.usage.totalCost
+    if ($status -eq 'SUCCESS') { $status += " (cost_usd=$cost)" }
+    $listed = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'cline-models.txt') -ErrorAction SilentlyContinue) -contains "$CliProvider $Model"
+    if ((-not $AllowPaid -or $listed) -and $cost -gt 0) { $status = "ERROR: PAID-USAGE on a free-only model | $status" }
     $spawned = @($evts | Where-Object { $_.type -eq 'team_event' -or ($_.type -eq 'agent_event' -and $_.event.type -eq 'content_start' -and "$($_.event.toolName)" -match 'spawn|subagent|team') }).Count
     if ($spawned) { $status += " | LEAF-VIOLATION: cline emitted $spawned sub-agent/team event(s)" }
   }
