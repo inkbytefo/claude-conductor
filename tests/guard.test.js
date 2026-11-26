@@ -32,6 +32,13 @@ const cases = [
   ['member', ...sh('FOO=1 nohup claude -p hi'), BLOCK],
   ['member', ...ps('& { codex exec - }'), BLOCK],
   ['member', ...ps('powershell -enc ZQBjAGgAbwA='), BLOCK],
+  ['member', ...sh('kilo run --auto "x"'), BLOCK],
+  ['member', ...ps('cline --json "x"'), BLOCK],
+  ['member', ...sh('npx @kilocode/cli run x'), BLOCK],
+  ['member', ...sh('npx -y cline "x"'), BLOCK],
+  ['lead', ...sh('kilo run x'), BLOCK],
+  ['member', ...sh('grep -rn "kilo" src/; ls ~/.cline'), ALLOW],
+  ['member', ...sh('npx cline-lint src'), ALLOW],
   // ── members: ordinary work must pass (no false positives) ───────────────
   ['member', ...sh('cat ~/.claude/skills/conductor/SKILL.md'), ALLOW],
   ['member', ...sh('grep -rn "codex" src/'), ALLOW],

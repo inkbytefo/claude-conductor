@@ -1,0 +1,5 @@
+[
+  { "name": "openrouter", "baseUrl": "https://openrouter.ai/api", "keyEnv": "OPENROUTER_API_KEY" },
+  { "name": "deepseek", "baseUrl": "https://api.deepseek.com/anthropic", "keyEnv": "DEEPSEEK_API_KEY" },
+  { "name": "zai", "baseUrl": "https://api.z.ai/api/anthropic", "keyEnv": "ZAI_API_KEY" }
+]

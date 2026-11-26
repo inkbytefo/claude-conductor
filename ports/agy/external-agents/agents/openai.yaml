@@ -1,0 +1,4 @@
+interface:
+  display_name: "External Agents (agy)"
+  short_description: "Coordinate agents with scoped tasks and verification"
+  default_prompt: "Use $external-agents to coordinate this project's next task."

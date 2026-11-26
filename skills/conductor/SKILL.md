@@ -1,6 +1,6 @@
 ---
 name: conductor
-description: Use when the user says "/conductor", "conductor mode", "build a team", "orkestra şefi", "şef modu" or "takım kur", or wants the top-level Claude Code session to run a project through teams of sub-agents (Claude subagents plus the codex, agy, opencode and qodercli CLIs) instead of writing the code itself.
+description: Use when the user says "/conductor", "conductor mode", "build a team", "orkestra şefi", "şef modu" or "takım kur", or wants the top-level Claude Code session to run a project through teams of sub-agents (Claude subagents plus the codex, agy, opencode, qodercli, kilo and cline CLIs) instead of writing the code itself.
 ---
 
 # Conductor
@@ -39,7 +39,7 @@ What actually holds each rule:
 
 | Rule | Held by |
 |---|---|
-| Members spawn nothing, start no agent CLI | **hook + tools** — Agent/Task/Workflow removed; `conductor-guard` blocks claude/codex/agy/opencode/qodercli/run-agent.ps1 in their shell |
+| Members spawn nothing, start no agent CLI | **hook + tools** — Agent/Task/Workflow removed; `conductor-guard` blocks claude/codex/agy/opencode/qodercli/kilo/cline/run-agent.ps1 in their shell |
 | Leads spawn only `team-member` | **hook** — any other `subagent_type` is rejected; Workflows removed |
 | Leads reach external CLIs only through `run-agent.ps1` | **hook** — raw CLI calls are blocked |
 | `run-agent.ps1` workers are leaves | **tools** for claude and opencode · **prompt only** for codex, agy, qoder (the wrapper appends the rule; a codex spawn is flagged `LEAF-VIOLATION` in `status=`) |
@@ -57,12 +57,15 @@ Default: **the smart model manages, the fast model executes** — a default, not
 |---|---|
 | Lead, architecture, hard reasoning, final review | opus · codex top model at high effort · agy's strongest model |
 | Implementation | sonnet · codex mid model · agy flash-high · qoder `performance` |
-| Mechanical work, search, bulk edits, summaries | haiku · codex fast model · agy flash-low · opencode free · qoder `efficient` |
+| Mechanical work, search, bulk edits, summaries | haiku · codex fast model · agy flash-low · opencode free · kilo free · qoder `efficient` |
 | Independent second opinion, cross-review | a *different provider* than the author, in `-Mode ro` |
 
 Quota first: a pool at ≥ 80% used, at 0% remaining or "unavailable" is not staffed. If the Claude plan has no extra
 usage, all Claude models share one pool — keep opus for leads and review, push volume to haiku and the external CLIs.
-opencode is free models only unless the user says otherwise (the wrapper enforces it).
+opencode and kilo are free models only unless the user says otherwise (the wrapper enforces it). cline needs a
+user-approved model line in `cline-models.txt`. `-Agent claude -Provider …` costs money at a third party: use it only
+when the user asked for or allowed it. A `ro` reviewer that cannot run commands (kilo, agy) gets test output you ran
+yourself, pasted into its brief.
 
 **Ask the user** (AskUserQuestion, your recommendation first, 2–3 options) when the team is not obvious, is expensive
 (opus leads, more than ~5 agents, long runs), a pool is low, or the trade-off is theirs. Otherwise decide and say
@@ -73,7 +76,7 @@ what you picked in one line.
   work. Continue the same lead with SendMessage; do not start a new one for a follow-up.
 - **Claude members, fan-out:** prefer a Workflow (fan out → verify → synthesize), with `opts.model` / `opts.effort`
   per stage.
-- **External members:** `& "$HOME\.claude\skills\external-agents\scripts\run-agent.ps1" -Agent codex|agy|opencode|qoder|claude -Dir <repo> -PromptFile <brief.md> -Worktree <task> -ReportFile <repo>\.conductor\reports\<task>.md`.
+- **External members:** `& "$HOME\.claude\skills\external-agents\scripts\run-agent.ps1" -Agent codex|agy|opencode|qoder|claude|kilo|cline -Dir <repo> -PromptFile <brief.md> -Worktree <task> -ReportFile <repo>\.conductor\reports\<task>.md`.
   Use `run_in_background: true` for long runs. External CLIs are always L2 members here — a lead must be a
   `team-lead` subagent, because only that role is held by the hook.
 - **Want another provider's model to steer a workstream** (e.g. codex's top model)? Staff a `team-lead` on a cheap

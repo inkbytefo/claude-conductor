@@ -1,0 +1,4 @@
+interface:
+  display_name: "Conductor (agy)"
+  short_description: "Coordinate agents with scoped tasks and verification"
+  default_prompt: "Use $conductor to coordinate this project's next task."

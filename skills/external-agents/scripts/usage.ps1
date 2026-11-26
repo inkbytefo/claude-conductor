@@ -1,14 +1,14 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-  One-shot quota + live model report for codex, agy, opencode and qodercli (and how to read Claude's).
-  Spends no model quota. Also refreshes the opencode free-model cache used by run-agent.ps1.
+  One-shot quota + live model report for codex, agy, opencode, qodercli, kilo, cline and claude providers.
+  Spends no model quota. Also refreshes the opencode and kilo free-model caches used by run-agent.ps1.
   CLIs that are not installed are reported as such — treat that pool as unavailable.
 .EXAMPLE
   & usage.ps1                 # everything
   & usage.ps1 -Only qoder
 #>
-param([ValidateSet('all', 'codex', 'agy', 'opencode', 'qoder')][string]$Only = 'all')
+param([ValidateSet('all', 'codex', 'agy', 'opencode', 'qoder', 'kilo', 'cline', 'providers')][string]$Only = 'all')
 . (Join-Path $PSScriptRoot 'agents.ps1')
 Update-AgentPath
 $cacheDir = Get-AgentRunRoot
@@ -16,7 +16,10 @@ function Want($name) { $Only -in 'all', $name }
 
 if ($Only -eq 'all') {
   '=== Claude Code ==='
-  'Not readable from a shell. Desktop session: ToolSearch "select:mcp__ccd_session_mgmt__get_usage" then call it (5-hour + weekly %).'
+  if ((Get-ConductorHost) -eq 'claude') {
+    'Not readable from a shell. Desktop session: ToolSearch "select:mcp__ccd_session_mgmt__get_usage" then call it (5-hour + weekly %).'
+    'Interactive CLI: /usage. Without extra usage, all Claude models stop when a window is full.'
+  } else { 'Not readable from a shell. Use Claude /usage when that pool matters; do not assume a Claude-specific MCP tool exists in this host.' }
   'Interactive CLI: /usage. Without extra usage, all Claude models stop when a window is full.'
   ''
 }
@@ -101,4 +104,34 @@ if (Want qoder) {
     else { 'models:'; $lm | ForEach-Object { "  $_" } }
     'Credits balance is not readable headless (/usage is interactive only): open qodercli and run /usage.'
   }
+}
+
+if (Want kilo) {
+  '=== kilo (FREE models only by default; free set and rate limits change) ==='
+  $exe = Resolve-AgentExe kilo
+  if (-not $exe) { 'not installed -> pool unavailable' } else {
+    try {
+      $free = @(Get-KiloFreeModels $exe | Sort-Object)
+      $cache = Join-Path $cacheDir 'kilo-free.txt'
+      if ($free.Count) { $free | Set-Content -LiteralPath $cache -Encoding utf8NoBOM; "free models today ($($free.Count)): $($free -join ', ')" }
+      else { Remove-Item -LiteralPath $cache -ErrorAction SilentlyContinue; 'no verifiable free model found -> runs need -AllowPaid with user authorization' }
+      'Remaining quota is not readable. Free models may log or train on prompts: send no secrets or confidential code.'
+    } catch { "kilo models failed: $_" }
+  }
+  ''
+}
+
+if (Want cline) {
+  '=== cline (write + -Worktree only; models must be user-approved in cline-models.txt) ==='
+  if (-not (Resolve-AgentExe cline)) { 'not installed -> pool unavailable' } else {
+    $approved = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'cline-models.txt') -ErrorAction SilentlyContinue | Where-Object { $_.Trim() -and -not $_.Trim().StartsWith('#') })
+    "approved (provider model): $(if ($approved.Count) { $approved -join ', ' } else { 'NONE yet' })"
+    'Login state and quota are not read here (cline auth).'
+  }
+  ''
+}
+
+if (Want providers) {
+  '=== claude -Provider (may cost money: use only when the user asked for or allowed it) ==='
+  foreach ($d in Get-Providers) { "$($d.name.PadRight(11)) $($d.keyEnv) present=$([bool](Get-SecretEnv $d.keyEnv))" }
 }

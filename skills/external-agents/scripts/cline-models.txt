@@ -1,0 +1,2 @@
+# User-approved free Cline models, one per line: <provider> <model-id>
+# Example format: cline some-vendor/some-model

@@ -1,6 +1,6 @@
 ---
 name: external-agents
-description: Use when delegating work to, getting a second opinion from, or checking the quota of another agent CLI as a headless sub-agent — codex (OpenAI), agy (Antigravity / Gemini), opencode (free models), qodercli (Qoder) or a headless `claude -p` leaf worker. Also for "ask codex / gemini / qoder", cross-provider review, picking a model by remaining quota, and usage limits.
+description: Use when delegating work to, getting a second opinion from, or checking the quota of another agent CLI as a headless sub-agent — codex (OpenAI), agy (Antigravity / Gemini), opencode, kilo and cline (free models), qodercli (Qoder) or a headless `claude -p` leaf worker, optionally on OpenRouter / DeepSeek / Z.ai. Also for "ask codex / gemini / qoder / kilo / cline", cross-provider review, picking a model by remaining quota, and usage limits.
 ---
 
 # External agent CLIs as sub-agents
@@ -16,7 +16,7 @@ $S = "$HOME\.claude\skills\external-agents\scripts"
 ## 1. Pick a pool: `usage.ps1`
 Prints, per installed CLI, the remaining quota and the **live model list**. Model names and limits change weekly —
 never pick from memory. Drop any pool at 0% / "pool unavailable" / "not installed", then prefer the most headroom.
-`-Only codex|agy|opencode|qoder` limits the report. Claude Code's own quota is not readable from a shell: ToolSearch
+`-Only codex|agy|opencode|qoder|kilo|cline|providers` limits the report. Claude Code's own quota is not readable from a shell: ToolSearch
 `select:mcp__ccd_session_mgmt__get_usage` and call it (if absent: the user checks `/usage`).
 
 | CLI | Quota shape | Know this |
@@ -25,19 +25,23 @@ never pick from memory. Drop any pool at 0% / "pool unavailable" / "not installe
 | **codex** | one pool, 5-hour + weekly | effort `low…ultra` per model; wrapper sets `medium` (config defaults can be far hungrier) |
 | **agy** | per model *group*, each with weekly + 5-hour buckets | a group at 0% → use a model from another group; wrapper default `gemini-3.8-flash-medium` |
 | **opencode** | free models only (wrapper guard), hidden rate limit | free set changes daily — the `-free` suffix is not reliable; 429 `provider.free-limit` → another free model |
+| **kilo** | free models only (wrapper guard), rate limits vary | default `kilo/kilo-auto/free` (routes to varying models, speed varies); `write` or `ro` only |
+| **cline** | free status cannot be machine-checked | model must be listed in `scripts/cline-models.txt` (add a line only after the user approves that free model) |
+| **claude -Provider** | paid per the provider | OpenRouter / DeepSeek / Z.ai through the Claude CLI; needs the user's request or permission |
 | **qoder** | Credits per plan; tiers `auto` / `ultimate` / `performance` / `efficient` (cheapest) | "models: NONE" = no Credits/plan on the account → pool unusable; balance only via interactive `/usage` |
 
 ## 2. The wrapper: `run-agent.ps1`
 ```
--Agent codex|agy|opencode|qoder|claude   -Dir <git workdir>   -PromptFile <file> | -Prompt "short"
+-Agent codex|agy|opencode|qoder|claude|kilo|cline   -Dir <git workdir>   -PromptFile <file> | -Prompt "short"
 [-Mode full|write|ro] [-Model <id>] [-Effort <level>] [-TimeoutSec 900] [-Worktree <name>] [-ReportFile <path>]
 [-TailLines 15] [-OutDir <dir>] [-AllowPaid] [-DryRun] [-ExtraArgs @(...)]
+[-Provider openrouter|deepseek|zai] [-FastModel <id>]   (claude only)     [-CliProvider cline]   (cline only)
 ```
 Call it with `&` from pwsh 7 (not `pwsh -File`: `-ExtraArgs` arrays mis-bind).
 
 | Mode | codex | agy | opencode | qoder | claude |
 |---|---|---|---|---|---|
-| **full** (default: no prompts, no sandbox) | `--dangerously-bypass-approvals-and-sandbox` | `--dangerously-skip-permissions` | `--auto` | `--dangerously-skip-permissions` | `--dangerously-skip-permissions` |
+| **full** (default: no prompts, no sandbox; not for kilo, cline; `-Provider` defaults to write) | `--dangerously-bypass-approvals-and-sandbox` | `--dangerously-skip-permissions` | `--auto` | `--dangerously-skip-permissions` | `--dangerously-skip-permissions` |
 | **write** | `-s workspace-write` | settings allow `command(*)` | build agent | `--permission-mode accept_edits` | `--permission-mode acceptEdits` |
 | **ro** (reviews, second opinions) | `-s read-only` | settings deny `write_file(*)`, `command(*)` | `--agent plan` | `--permission-mode dont_ask` + no Write/Edit | `--permission-mode plan` |
 
@@ -58,6 +62,9 @@ Call it with `&` from pwsh 7 (not `pwsh -File`: `-ExtraArgs` arrays mis-bind).
 | `QUOTA` | 3 | do **not** retry this pool — pick another from `usage.ps1` |
 | `TIMEOUT` | 124 | process tree was killed; retry once with a larger `-TimeoutSec` or a smaller task |
 
+kilo: `ro` denies edit, bash, task and scheduling tools; `write` uses `--auto` with task and scheduling denied.
+cline: `write` with `-Worktree` and `-Model` only; it auto-approves every tool.
+
 ## 3. Workers are leaves
 The wrapper appends a "do not spawn sub-agents" rule to every prompt, and removes the spawn tools where the CLI allows:
 
@@ -65,11 +72,24 @@ The wrapper appends a "do not spawn sub-agents" rule to every prompt, and remove
 |---|---|---|
 | claude | **removed** (`--disallowedTools Agent,Task,Workflow`) | yes |
 | opencode | **removed** (`--standalone` + `permission.subagent = deny`) | yes |
+| kilo | `task`, agent manager and scheduling tools denied; the effective tool list is checked before every run | tool list checked; no live spawn attempt |
+| cline | present — prompt rule only; spawn/team events are flagged when recognised (best effort) | no |
 | codex | present — prompt rule only; a spawn shows up as `LEAF-VIOLATION` in `status=` | yes: `--disable multi_agent` and `agents.max_depth=0` do **not** stop it |
 | agy | present — prompt rule only | yes: `permissions.deny` on the subagent tools is ignored in full mode |
 | qoder | `--disallowed-tools Agent,Task` passed, effect unverified | no (needs an account with models) |
 
 Any agent with a shell can still start another CLI by hand; the prompt rule is what stands against that.
+
+### Limits of kilo, cline and -Provider
+- Neither kilo `write` nor cline is a sandbox: they can act outside the project, a worktree does not confine them.
+  Shell deny patterns for agent CLIs can be bypassed. Do not give them sensitive or tightly scoped work.
+- A project `kilo.json` can override top-level rules, so the wrapper sets them per agent and refuses to run if a
+  forbidden tool is still enabled (`ro` also refuses when MCP servers are enabled).
+- `-Provider`: base URLs and key variable names live in `scripts/providers.json`; keys come from the process or the
+  Windows user environment and are redacted from outputs. The child gets an isolated config dir and
+  `--setting-sources user`, so your global and project Claude settings, hooks, skills (and likely CLAUDE.md) are not
+  loaded: put needed rules in the brief. Anthropic does not guarantee non-Claude models, so smoke-test a new one.
+- Never type an API key into a chat, brief or file. Free pools may log or train on prompts.
 
 ## 4. Briefing a sub-agent
 It starts cold. Give: the goal in one sentence, exact files/dirs, constraints ("only touch X", "do not commit"), the
